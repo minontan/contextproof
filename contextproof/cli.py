@@ -109,6 +109,9 @@ def main(argv=None):
     report = render_report(results, meta)
     print(report)
     if args.out:
+        import os
+
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         with open(args.out, "w", encoding="utf-8") as handle:
             handle.write(report)
         print("\nreport written to %s" % args.out, file=sys.stderr)

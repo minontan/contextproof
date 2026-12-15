@@ -57,5 +57,29 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(summary["dependency_rate"], 1.0)
 
 
+class GameabilityTests(unittest.TestCase):
+    """A probe must never count as dependent without the distant fact being read."""
+
+    def test_echo_of_whole_context_is_not_dependent(self):
+        # the mutated context contains the new value, so an echo would satisfy
+        # a naive "new value present" test; the strict judge rejects recaps
+        class Echo:
+            model = "echo"
+
+            def chat(self, messages, max_tokens=None):
+                return messages[-1]["content"]
+
+        result = run_probe(Echo(), make_probe())
+        self.assertFalse(result.base_ok)
+        self.assertFalse(result.dependent)
+
+    def test_hedge_listing_both_values_is_not_dependent(self):
+        client = MockClient(rules=[("raven-anchor", "garnet-meadow or raven-anchor")])
+        result = run_probe(client, make_probe())
+        self.assertFalse(result.swap_ok)
+        self.assertFalse(result.dependent)
+        self.assertEqual(result.swap_class, "both")
+
+
 if __name__ == "__main__":
     unittest.main()

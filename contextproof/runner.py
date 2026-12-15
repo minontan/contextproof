@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass
 from typing import List
 
-from .score import contains
+from .score import classify, judge
 
 SYSTEM = (
     "You answer questions about the documents below. Use only those documents. "
@@ -41,6 +41,8 @@ class ProbeResult:
     base_ok: bool
     swap_ok: bool
     dependent: bool
+    base_class: str
+    swap_class: str
     input_chars: int
     seconds: float
 
@@ -51,8 +53,8 @@ def run_probe(client, probe, max_tokens=None):
     base = client.chat(messages, max_tokens=max_tokens)
     mutated = client.chat(build_messages(probe, mutated=True), max_tokens=max_tokens)
     elapsed = time.time() - started
-    base_ok = contains(base, probe.expected)
-    swap_ok = contains(mutated, probe.expected_after_mutation) and not contains(mutated, probe.expected)
+    base_ok = judge(base, probe.expected, probe.expected_after_mutation)
+    swap_ok = judge(mutated, probe.expected_after_mutation, probe.expected)
     return ProbeResult(
         id=probe.id,
         kind=probe.kind,
@@ -64,6 +66,8 @@ def run_probe(client, probe, max_tokens=None):
         base_ok=base_ok,
         swap_ok=swap_ok,
         dependent=base_ok and swap_ok,
+        base_class=classify(base, probe.expected, probe.expected_after_mutation),
+        swap_class=classify(mutated, probe.expected, probe.expected_after_mutation),
         input_chars=sum(len(m["content"]) for m in messages),
         seconds=elapsed,
     )
