@@ -45,7 +45,8 @@ python -m contextproof.cli run --kinds distant_pair,contradiction,order_trap \
 python -m contextproof.cli run --kinds distant_pair --n 2 --docs 12 --reverse
 ```
 
-`SUBQ_API_KEY` is read from the environment or from `~/.hermes/.env`; it is never
+`SUBQ_API_KEY` is read from the environment (or a `.env` file at the repo root);
+it is never
 printed or logged. `--mock` runs the whole pipeline with no key and no model
 (plumbing only: the mock is handed the answers, so its scorecard proves nothing).
 
