@@ -53,6 +53,25 @@ printed or logged. `--mock` runs the whole pipeline with no key and no model
 Corpora are fetched at runtime and cached under `data/` (git-ignored) - no corpus
 text is redistributed here.
 
+## Where this is useful
+
+- **Checking that a long-context provider really delivers your context.** If the
+  swapped fact never reached the model (silent truncation, a retrieval layer
+  dropping documents), the answer cannot move - a failed swap is the detector.
+- **Deciding RAG vs full context.** Run the same probes with and without your
+  retrieval layer. If the rate does not drop, the cheaper short-context path is
+  enough for that workload.
+- **Regression-testing instructions and agents.** "Prefer the correction",
+  "ignore earlier instructions" are only real if they survive distance; each
+  probe is an assertion that does not care where the text sits.
+- **Measuring prompt-injection exposure.** Plant an injected instruction far from
+  the question and see whether the answer follows it - the surface a model is
+  vulnerable on is exactly the part it actually reads.
+- **Auditing a decision against a buried clause.** Prove the conclusion depended
+  on a specific paragraph, not on the summary at the front.
+- **Comparing models or harnesses.** Same probes, several candidates: the
+  dependency rate separates models that read from models that skim.
+
 ## What it does NOT prove
 
 - A high dependency rate shows the answer moved with one distant fact; it does
