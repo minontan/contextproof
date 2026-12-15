@@ -56,6 +56,7 @@ def build_parser():
     run.add_argument("--model", default="subq-savant-latest")
     run.add_argument("--max-tokens", type=int, default=None)
     run.add_argument("--mock", action="store_true")
+    run.add_argument("--reverse", action="store_true", help="ordering control: swap the planted documents")
     run.add_argument("--out", default=None, help="write the markdown report here")
     return parser
 
@@ -75,7 +76,7 @@ def main(argv=None):
 
     probes = []
     for kind in [k.strip() for k in args.kinds.split(",") if k.strip()]:
-        probes.extend(generate(kind, args.n, args.seed, filler=filler))
+        probes.extend(generate(kind, args.n, args.seed, filler=filler, reverse=args.reverse))
 
     if args.mock:
         client = MockClient()

@@ -346,12 +346,46 @@ def _order_trap(rng, index, filler_documents):
 # public entry point
 # ---------------------------------------------------------------------------
 
-def generate(kind: str, n: int, seed: int, filler: list = None) -> list:
+def _reverse_planted(probe, filler_documents):
+    """Swap the order of the planted documents, keeping the mutated twin in step.
+
+    Ordering control: by default the deciding document is placed last, which a
+    recency-biased model could exploit. The same probe with the planted
+    documents reversed must still be answered correctly if the result is about
+    distance rather than position.
+    """
+    filler_ids = {doc_id for doc_id, _ in filler_documents}
+    slots = [i for i, (doc_id, _) in enumerate(probe.documents) if doc_id not in filler_ids]
+    if len(slots) < 2:
+        return probe
+
+    def reorder(documents):
+        docs = list(documents)
+        planted = [docs[i] for i in slots]
+        for slot, item in zip(reversed(slots), planted):
+            docs[slot] = item
+        return tuple(docs)
+
+    return Probe(
+        id=probe.id,
+        kind=probe.kind,
+        documents=reorder(probe.documents),
+        question=probe.question,
+        expected=probe.expected,
+        mutated_documents=reorder(probe.mutated_documents),
+        expected_after_mutation=probe.expected_after_mutation,
+        ground_truth_note=probe.ground_truth_note,
+    )
+
+
+def generate(kind: str, n: int, seed: int, filler: list = None, reverse: bool = False) -> list:
     """Generate ``n`` deterministic probes of ``kind``.
 
     ``filler`` is an optional list of documents (strings, or (doc_id, text)
     pairs) used as the large context. When it is None, synthetic
     multi-paragraph filler is generated instead.
+
+    ``reverse`` swaps the planted documents' order (ordering control).
     """
     if kind not in KINDS:
         raise ValueError("unknown probe kind: %r" % (kind,))
@@ -373,5 +407,5 @@ def generate(kind: str, n: int, seed: int, filler: list = None) -> list:
             probe = _contradiction(rng, index, filler_documents)
         else:
             probe = _order_trap(rng, index, filler_documents)
-        probes.append(probe)
+        probes.append(_reverse_planted(probe, filler_documents) if reverse else probe)
     return probes

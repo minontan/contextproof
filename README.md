@@ -21,23 +21,28 @@ swap is a second request over the same corpus with one fact changed. The harness
 never splits the context: the point is to see whether one distant sentence
 changes the answer.
 
-## Demo run (real; report in `reports/`)
+## Demo runs (real; reports in `reports/`)
 
-    model: subq-savant-latest
-    corpus: 40 RFCs from the RFC series (rfc-editor.org), ~764k tokens estimated
-    probes: 3 (distant_pair, contradiction, order_trap), seed 20261215
+    model: subq-savant-latest      seed: 20261215
 
-    Dependency rate 100% (3/3)   Base accuracy 100%   Retrieval-only 0
-    Swapped-answer classes: old_only 0, new_only 3, both 0, neither 0
+    run_40docs.md       40 RFCs  ~764k tokens   3 probes  3/3 dependent
+    run_multisample.md  12 RFCs  ~144k tokens   6 probes  6/6 dependent
+    run_reverse.md      12 RFCs  ~144k tokens   2 probes  2/2 dependent  (ordering control)
 
-Three probes is a demonstration, not a benchmark. The harness is built to be run
+Base accuracy was 100% in every run, and every swapped answer landed in the
+`new_only` class (no "both", no "neither"). The ordering control regenerates the
+same two probes with the planted documents REVERSED, so the deciding document is
+no longer last; both still moved with the swap.
+
+Six probes is a demonstration, not a benchmark. The harness is built to be run
 at `--n 20` and beyond.
 
 ## Run it
 
 ```bash
 python -m contextproof.cli run --kinds distant_pair,contradiction,order_trap \
-    --n 1 --docs 40 --seed 20261215 --out reports/run.md
+    --n 2 --docs 12 --seed 20261215 --out reports/run.md
+python -m contextproof.cli run --kinds distant_pair --n 2 --docs 12 --reverse
 ```
 
 `SUBQ_API_KEY` is read from the environment or from `~/.hermes/.env`; it is never
@@ -52,9 +57,9 @@ text is redistributed here.
 - A high dependency rate shows the answer moved with one distant fact; it does
   not show the model read *everything*.
 - A low rate is not proof of retrieval: the model may simply have failed.
-- One sample per probe: no variance is measured, so the rate is indicative.
-- The deciding document is not re-shuffled between probes, so recency bias is a
-  possible confound (a known limitation, not a closed one).
+- Small samples (2-6 probes): a 100% rate is indicative, not an estimate.
+- Recency: the deciding document normally sits last. The ordering control
+  weakens that confound but does not eliminate it.
 - Token counts are 4-chars-per-token estimates, not the provider's count.
 
 ## Tests
