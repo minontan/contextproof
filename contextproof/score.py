@@ -1,0 +1,100 @@
+"""Normalise answers and turn probe results into a scorecard.
+
+The verdict rule is deliberately strict: a probe counts as context-DEPENDENT
+only when the model was right on the original documents AND moved to the new
+answer after one distant fact was swapped (and no longer emits the old one).
+A probe that is right before and unchanged after is a retrieval-only answer.
+"""
+from __future__ import annotations
+
+import datetime
+import re
+
+
+def norm(text):
+    """Lowercase, collapse every non-alphanumeric run to one space, pad."""
+    text = (text or "").lower()
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return " " + " ".join(text.split()) + " "
+
+
+def contains(answer, value):
+    """True when `value` appears in `answer` as a whole normalised token run."""
+    if not value:
+        return False
+    return norm(value).strip() in norm(answer)
+
+
+def summarise(results):
+    n = len(results)
+    base_ok = sum(1 for r in results if r.base_ok)
+    dependent = sum(1 for r in results if r.dependent)
+    return {
+        "probes": n,
+        "base_accuracy": (base_ok / n) if n else 0.0,
+        "dependency_rate": (dependent / n) if n else 0.0,
+        "retrieval_only": sum(1 for r in results if r.base_ok and not r.swap_ok),
+        "input_chars_total": sum(r.input_chars for r in results),
+        "seconds_total": sum(r.seconds for r in results),
+    }
+
+
+def _short(text, width=60):
+    text = " ".join((text or "").split())
+    return text if len(text) <= width else text[: width - 1] + "\u2026"
+
+
+def render_report(results, meta):
+    """Markdown scorecard. meta: dict of run facts (model, corpus, seed, ...)."""
+    s = summarise(results)
+    lines = []
+    lines.append("# ContextProof scorecard")
+    lines.append("")
+    lines.append("Generated %s" % datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
+    for key in ("model", "corpus", "documents", "estimated_tokens", "seed", "kinds"):
+        if key in meta:
+            lines.append("- **%s:** %s" % (key, meta[key]))
+    lines.append("")
+    lines.append("## Verdict")
+    lines.append("")
+    lines.append(
+        "**Dependency rate %.0f%%** (%d/%d probes): the answer was correct before the swap "
+        "AND moved to the new value after it. **Base accuracy %.0f%%.** "
+        "**Retrieval-only %d** probes answered correctly but ignored the swap."
+        % (
+            100 * s["dependency_rate"],
+            int(round(s["dependency_rate"] * s["probes"])),
+            s["probes"],
+            100 * s["base_accuracy"],
+            s["retrieval_only"],
+        )
+    )
+    lines.append("")
+    lines.append("## Per probe")
+    lines.append("")
+    lines.append("| id | kind | base answer | swapped answer | base ok | swap ok | dependent |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for r in results:
+        lines.append(
+            "| %s | %s | %s | %s | %s | %s | %s |"
+            % (
+                r.id,
+                r.kind,
+                _short(r.base_answer),
+                _short(r.mutated_answer),
+                "yes" if r.base_ok else "no",
+                "yes" if r.swap_ok else "no",
+                "yes" if r.dependent else "no",
+            )
+        )
+    lines.append("")
+    lines.append("Expected before/after each probe: %s" % ", ".join(
+        "%s: `%s` -> `%s`" % (r.id, r.expected, r.expected_after_mutation) for r in results))
+    lines.append("")
+    lines.append("## What this does NOT prove")
+    lines.append("")
+    lines.append("- A high dependency rate shows the answer moved with one distant fact; it does not show the model read *everything*.")
+    lines.append("- A low rate is not proof of retrieval: the model may simply have failed the question.")
+    lines.append("- Token counts are 4-chars-per-token estimates, not the provider's count.")
+    lines.append("")
+    return "\n".join(lines)
