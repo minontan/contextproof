@@ -334,6 +334,12 @@ class GeneratorApiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate("order_trap", -1, seed=1)
 
+    def test_unique_value_search_is_bounded(self):
+        from contextproof.probes import _rng, _unique_gate
+
+        with self.assertRaises(RuntimeError):
+            _unique_gate(_rng("contradiction", 0, 0), set(), "", limit=0)
+
 
 if __name__ == "__main__":
     unittest.main()

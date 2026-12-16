@@ -94,5 +94,5 @@ text is redistributed here.
 ## Tests
 
 ```bash
-python -m pytest tests -q     # 26 passed
+python -m pytest tests -q     # 37 passed
 ```

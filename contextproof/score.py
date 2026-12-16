@@ -95,7 +95,8 @@ def render_report(results, meta):
     lines.append("# ContextProof scorecard")
     lines.append("")
     lines.append("Generated %s" % datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
-    for key in ("model", "corpus", "documents", "estimated_tokens", "seed", "kinds", "ordering"):
+    for key in ("model", "corpus", "documents", "estimated_tokens", "seed", "kinds", "ordering",
+                "documents_sha256"):
         if key in meta:
             lines.append("- **%s:** %s" % (key, meta[key]))
     lines.append("")
