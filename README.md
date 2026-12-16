@@ -10,7 +10,8 @@ Every probe is asked twice over the same large corpus:
 
 An answer counts only if it is a **short value**, correct the first time, and
 **moved to the new value** the second time. A recap of the documents, or a hedge
-listing both values, is rejected by design - the swapped context contains the new
+naming any competing value -- the swapped value *or* a value the context
+supersedes -- is rejected by design: the swapped context contains the new
 fact, so a naive "new value present" test would score an echo as success.
 
 ## How SubQ Savant is used
@@ -40,10 +41,18 @@ at `--n 20` and beyond.
 ## Run it
 
 ```bash
+python -m pip install -e ".[test]"     # optional: needed for pytest
 python -m contextproof.cli run --kinds distant_pair,contradiction,order_trap \
     --n 2 --docs 12 --seed 20261215 --out reports/run.md
 python -m contextproof.cli run --kinds distant_pair --n 2 --docs 12 --reverse
+python -m contextproof.cli run --kinds distant_pair --n 2 --docs 12 --fail-under 1.0
 ```
+
+`--start N` keeps only RFCs numbered N or higher (the documents are still the
+most recent `--docs` of those). `--docs 0` sends no corpus documents.
+`--reverse` runs the ordering control and is recorded in the report's
+`ordering` line. `--fail-under F` exits 1 when the dependency rate is below F,
+so the harness can gate CI.
 
 `SUBQ_API_KEY` is read from the environment (or a `.env` file at the repo root);
 it is never
@@ -85,5 +94,5 @@ text is redistributed here.
 ## Tests
 
 ```bash
-python -m pytest tests -q     # 18 passed
+python -m pytest tests -q     # 26 passed
 ```

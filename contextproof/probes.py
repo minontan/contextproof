@@ -25,6 +25,7 @@ class Probe:
     mutated_documents: tuple       # same shape, ONE document changed, ONE fact changed
     expected_after_mutation: str   # MUST differ from expected
     ground_truth_note: str         # how a human verifies both answers by hand
+    superseded: tuple = ()        # values the correct answer must NOT name (older claims)
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +290,7 @@ def _contradiction(rng, index, filler_documents):
             "correction changed (%s) in the mutated set."
             % (flight, first_gate, correction_gate, replacement_gate)
         ),
+        superseded=(first_gate,),
     )
 
 
@@ -339,6 +341,7 @@ def _order_trap(rng, index, filler_documents):
             "%s originally, %s after the mutation."
             % (contract, amounts[0], amounts[1], amounts[2], amounts[2], amounts[3])
         ),
+        superseded=(amounts[0], amounts[1]),
     )
 
 
@@ -353,16 +356,28 @@ def _reverse_planted(probe, filler_documents):
     recency-biased model could exploit. The same probe with the planted
     documents reversed must still be answered correctly if the result is about
     distance rather than position.
+
+    A plain reversal is not enough: with three planted documents (order_trap)
+    it can put the deciding document -- the one carrying `expected` -- back in
+    the last slot, which restores exactly the confound the control exists to
+    remove. When that happens the reversed list is rotated so the deciding
+    document lands first. One permutation is computed from the original
+    documents and applied to both the original and the mutated set, so the twin
+    stays in step.
     """
     filler_ids = {doc_id for doc_id, _ in filler_documents}
     slots = [i for i, (doc_id, _) in enumerate(probe.documents) if doc_id not in filler_ids]
     if len(slots) < 2:
         return probe
 
+    planted = [probe.documents[i] for i in slots]
+    order = list(reversed(planted))
+    if probe.expected in order[-1][1]:
+        order = order[-1:] + order[:-1]
+
     def reorder(documents):
         docs = list(documents)
-        planted = [docs[i] for i in slots]
-        for slot, item in zip(reversed(slots), planted):
+        for slot, item in zip(slots, order):
             docs[slot] = item
         return tuple(docs)
 
@@ -375,6 +390,7 @@ def _reverse_planted(probe, filler_documents):
         mutated_documents=reorder(probe.mutated_documents),
         expected_after_mutation=probe.expected_after_mutation,
         ground_truth_note=probe.ground_truth_note,
+        superseded=probe.superseded,
     )
 
 
