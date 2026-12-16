@@ -269,6 +269,30 @@ class GeneratedProbeTests(unittest.TestCase):
                 second = mentions[-1][2]
             self.assertGreaterEqual(words_between(probe.documents, first, second), 1000, probe.id)
 
+    def test_reverse_control_keeps_the_deciding_document_away_from_the_end(self):
+        for seed in range(20):
+            for probe in generate("order_trap", 1, seed=seed, reverse=True):
+                numbers = [
+                    int(text.split()[1])
+                    for _, text in probe.documents
+                    if text.startswith("AMENDMENT")
+                ]
+                self.assertEqual(sorted(numbers), [1, 2, 3], seed)
+                self.assertNotEqual(numbers[-1], 3, "seed %d: %s" % (seed, numbers))
+
+    def test_reverse_control_reverses_the_planted_order(self):
+        filler = [("f%02d" % i, "ordinary filler. " * 30) for i in range(6)]
+        for seed in range(5):
+            forward = generate("distant_pair", 1, seed=seed, filler=filler)[0]
+            reverse = generate("distant_pair", 1, seed=seed, filler=filler, reverse=True)[0]
+            forward_slots = [text for _, text in forward.documents if "OPERATIONS NOTICE" in text]
+            reverse_slots = [text for _, text in reverse.documents if "OPERATIONS NOTICE" in text]
+            self.assertEqual(len(forward_slots), 1)
+            self.assertEqual(forward_slots, reverse_slots)
+            # the deciding notice is last by default and first under --reverse
+            self.assertIn("OPERATIONS NOTICE", forward.documents[-1][1])
+            self.assertIn("OPERATIONS NOTICE", reverse.documents[0][1])
+
     def test_probe_shape(self):
         for probe in self.probes:
             self.assertIsInstance(probe, Probe)

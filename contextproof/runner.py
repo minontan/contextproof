@@ -47,14 +47,24 @@ class ProbeResult:
     seconds: float
 
 
+def _competing(probe, other_context_value):
+    """Every value the answer to THIS context must not name.
+
+    The other context's value (an answer copied across contexts is not an
+    answer) plus the values this context supersedes (a recap that lists them
+    all is not an answer either).
+    """
+    return tuple(probe.superseded) + (other_context_value,)
+
+
 def run_probe(client, probe, max_tokens=None):
     messages = build_messages(probe)
     started = time.time()
     base = client.chat(messages, max_tokens=max_tokens)
     mutated = client.chat(build_messages(probe, mutated=True), max_tokens=max_tokens)
     elapsed = time.time() - started
-    base_ok = judge(base, probe.expected, probe.expected_after_mutation)
-    swap_ok = judge(mutated, probe.expected_after_mutation, probe.expected)
+    base_ok = judge(base, probe.expected, _competing(probe, probe.expected_after_mutation))
+    swap_ok = judge(mutated, probe.expected_after_mutation, _competing(probe, probe.expected))
     return ProbeResult(
         id=probe.id,
         kind=probe.kind,

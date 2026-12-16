@@ -22,10 +22,16 @@ def norm(text):
 
 
 def contains(answer, value):
-    """True when `value` appears in `answer` as a whole normalised token run."""
-    if not value:
+    """True when `value` appears in `answer` as a whole normalised token run.
+
+    The needle is padded on both sides so it cannot match inside a longer token:
+    ``contains("RFC 91110", "9111")`` is False, and ``"amber anchors"`` does not
+    contain ``"amber-anchor"``.
+    """
+    needle = norm(value).strip()
+    if not needle:
         return False
-    return norm(value).strip() in norm(answer)
+    return (" " + needle + " ") in norm(answer)
 
 
 def classify(answer, expected, expected_after):
@@ -46,9 +52,19 @@ def is_short(answer, limit=MAX_ANSWER_TOKENS):
     return 0 < len(norm(answer).split()) <= limit
 
 
-def judge(answer, expected, other):
-    """Strict pass: short, names `expected`, never names `other`."""
-    return is_short(answer) and contains(answer, expected) and not contains(answer, other)
+def judge(answer, expected, others=()):
+    """Strict pass: short, names `expected`, names no competing value.
+
+    ``others`` is every value that must not appear in this answer: the value from
+    the other context AND the values this context supersedes. Rejecting only the
+    other context's value is not enough -- a recap that lists every candidate
+    ("A5 or U2") would otherwise count as an answer.
+    """
+    if isinstance(others, str):
+        others = (others,)
+    if not is_short(answer) or not contains(answer, expected):
+        return False
+    return not any(contains(answer, other) for other in others)
 
 
 def summarise(results):
@@ -79,7 +95,7 @@ def render_report(results, meta):
     lines.append("# ContextProof scorecard")
     lines.append("")
     lines.append("Generated %s" % datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
-    for key in ("model", "corpus", "documents", "estimated_tokens", "seed", "kinds"):
+    for key in ("model", "corpus", "documents", "estimated_tokens", "seed", "kinds", "ordering"):
         if key in meta:
             lines.append("- **%s:** %s" % (key, meta[key]))
     lines.append("")

@@ -15,7 +15,7 @@ from .client import MockClient, SubqClient
 from .corpus import estimate_tokens, fetch_index, fetch_rfc
 from .probes import generate
 from .runner import run_all
-from .score import render_report
+from .score import render_report, summarise
 
 ENTRY = re.compile(r"^(\d+)\s")
 
@@ -51,12 +51,15 @@ def build_parser():
     run.add_argument("--kinds", default="distant_pair,contradiction,order_trap")
     run.add_argument("--n", type=int, default=1, help="probes per kind")
     run.add_argument("--docs", type=int, default=4, help="RFC documents used as filler")
-    run.add_argument("--start", type=int, default=None, help="first RFC number (default: most recent)")
+    run.add_argument("--start", type=int, default=None,
+                     help="only RFCs with this number or higher (default: the most recent --docs RFCs)")
     run.add_argument("--seed", type=int, default=20261215)
     run.add_argument("--model", default="subq-savant-latest")
     run.add_argument("--max-tokens", type=int, default=None)
     run.add_argument("--mock", action="store_true")
     run.add_argument("--reverse", action="store_true", help="ordering control: swap the planted documents")
+    run.add_argument("--fail-under", type=float, default=None,
+                     help="exit 1 when the dependency rate is below this fraction (0-1)")
     run.add_argument("--out", default=None, help="write the markdown report here")
     return parser
 
@@ -68,7 +71,8 @@ def main(argv=None):
     numbers = entry_numbers(index_text)
     if args.start is not None:
         numbers = [n for n in numbers if n >= args.start]
-    numbers = numbers[-args.docs:]
+    # numbers[-0:] would be the WHOLE list, so an explicit 0 means "no filler".
+    numbers = numbers[-args.docs:] if args.docs > 0 else []
 
     documents = [(("RFC%d" % n), fetch_rfc(n)) for n in numbers]
     filler = [text for _, text in documents]
@@ -76,7 +80,11 @@ def main(argv=None):
 
     probes = []
     for kind in [k.strip() for k in args.kinds.split(",") if k.strip()]:
-        probes.extend(generate(kind, args.n, args.seed, filler=filler, reverse=args.reverse))
+        try:
+            probes.extend(generate(kind, args.n, args.seed, filler=filler, reverse=args.reverse))
+        except ValueError as error:
+            print("error: %s" % error, file=sys.stderr)
+            return 2
 
     if args.mock:
         client = MockClient()
@@ -107,6 +115,8 @@ def main(argv=None):
         "seed": args.seed,
         "kinds": args.kinds,
     }
+    if args.reverse:
+        meta["ordering"] = "reverse (planted documents reversed)"
     report = render_report(results, meta)
     print(report)
     if args.out:
@@ -116,6 +126,12 @@ def main(argv=None):
         with open(args.out, "w", encoding="utf-8") as handle:
             handle.write(report)
         print("\nreport written to %s" % args.out, file=sys.stderr)
+    if args.fail_under is not None:
+        rate = summarise(results)["dependency_rate"]
+        if rate < args.fail_under:
+            print("\ndependency rate %.2f is below --fail-under %.2f" % (rate, args.fail_under),
+                  file=sys.stderr)
+            return 1
     return 0
 
 

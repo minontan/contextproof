@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contextproof"
+version = "0.1.0"
+description = "Long-context honesty harness: does the answer depend on the whole context?"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "minontan" }]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+contextproof = "contextproof.cli:main"
+
+[tool.setuptools]
+packages = ["contextproof"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
