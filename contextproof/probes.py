@@ -161,36 +161,40 @@ def _token(rng, length=5):
     return "".join(rng.choice(_ALPHABET) for _ in range(length))
 
 
-def _unique_identifier(rng, prefix, filler_text, used):
-    while True:
+def _unique_identifier(rng, prefix, filler_text, used, limit=1000):
+    for _ in range(limit):
         candidate = "%s-%s" % (prefix, _token(rng))
         if candidate not in used and candidate not in filler_text:
             used.add(candidate)
             return candidate
+    raise RuntimeError("could not find a unique identifier after %d attempts" % limit)
 
 
-def _unique_passphrase(rng, used, filler_text):
-    while True:
+def _unique_passphrase(rng, used, filler_text, limit=1000):
+    for _ in range(limit):
         candidate = "%s-%s" % (rng.choice(_ADJECTIVES), rng.choice(_NOUNS))
         if candidate not in used and candidate not in filler_text:
             used.add(candidate)
             return candidate
+    raise RuntimeError("could not find a unique passphrase after %d attempts" % limit)
 
 
-def _unique_gate(rng, used, filler_text):
-    while True:
+def _unique_gate(rng, used, filler_text, limit=1000):
+    for _ in range(limit):
         candidate = "%s%d" % (rng.choice("ABCDEFGHJKLMNPQRSTUVWXYZ"), rng.randint(1, 9))
         if candidate not in used and ("Gate %s" % candidate) not in filler_text:
             used.add(candidate)
             return candidate
+    raise RuntimeError("could not find a unique gate after %d attempts" % limit)
 
 
-def _unique_money(rng, used, filler_text):
-    while True:
+def _unique_money(rng, used, filler_text, limit=1000):
+    for _ in range(limit):
         candidate = "${:,}".format(rng.randrange(100000, 999999))
         if candidate not in used and candidate not in filler_text:
             used.add(candidate)
             return candidate
+    raise RuntimeError("could not find a unique amount after %d attempts" % limit)
 
 
 # ---------------------------------------------------------------------------

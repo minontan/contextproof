@@ -8,6 +8,7 @@ mock is given the probe answers, so its scorecard proves nothing about a model).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import sys
 
@@ -60,13 +61,15 @@ def build_parser():
     run.add_argument("--reverse", action="store_true", help="ordering control: swap the planted documents")
     run.add_argument("--fail-under", type=float, default=None,
                      help="exit 1 when the dependency rate is below this fraction (0-1)")
+    run.add_argument("--refresh", action="store_true",
+                     help="re-download the cached corpus files (backfills the sha256 sidecars)")
     run.add_argument("--out", default=None, help="write the markdown report here")
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    index_text = fetch_index()
+    index_text = fetch_index(refresh=args.refresh)
 
     numbers = entry_numbers(index_text)
     if args.start is not None:
@@ -74,7 +77,7 @@ def main(argv=None):
     # numbers[-0:] would be the WHOLE list, so an explicit 0 means "no filler".
     numbers = numbers[-args.docs:] if args.docs > 0 else []
 
-    documents = [(("RFC%d" % n), fetch_rfc(n)) for n in numbers]
+    documents = [(("RFC%d" % n), fetch_rfc(n, refresh=args.refresh)) for n in numbers]
     filler = [text for _, text in documents]
     tokens = sum(estimate_tokens(t) for t in filler)
 
@@ -114,6 +117,9 @@ def main(argv=None):
         "estimated_tokens": "~%d (4 chars/token estimate, %d docs)" % (tokens, len(numbers)),
         "seed": args.seed,
         "kinds": args.kinds,
+        "documents_sha256": ", ".join(
+            "%s=%s" % (doc_id, hashlib.sha256(text.encode("utf-8")).hexdigest())
+            for doc_id, text in documents),
     }
     if args.reverse:
         meta["ordering"] = "reverse (planted documents reversed)"

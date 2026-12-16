@@ -150,5 +150,18 @@ class RecapTests(unittest.TestCase):
         self.assertEqual(self._probe("distant_pair").superseded, ())
 
 
+class NonceTests(unittest.TestCase):
+    def test_documents_are_delimited_by_a_shared_nonce(self):
+        from contextproof.runner import build_messages
+
+        nonce = "0123456789abcdef"
+        base = build_messages(make_probe(), nonce=nonce)[-1]["content"]
+        mutated = build_messages(make_probe(), mutated=True, nonce=nonce)[-1]["content"]
+        self.assertIn("===== BEGIN %s DOC-A =====" % nonce, base)
+        self.assertIn("===== END %s DOC-B =====" % nonce, base)
+        self.assertIn("garnet-meadow", base)
+        self.assertIn("raven-anchor", mutated)
+
+
 if __name__ == "__main__":
     unittest.main()
